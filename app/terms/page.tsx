@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalList, LegalPage, LegalSection } from "@/components/layout/LegalPage";
 import { APP_NAME } from "@/lib/brand/name";
+import { PLANS, formatRupees } from "@/lib/payments/plans";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
 /** Public: Google's OAuth consent screen links here. */
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of service" updated="3 October 2026">
+    <LegalPage title="Terms of service" updated="9 December 2026">
       <p>
         These terms apply when you use {APP_NAME}, an app made by the OraMedha team for dental postgraduate
         students. By signing in you agree to them. Please also read the{" "}
@@ -18,9 +19,20 @@ export default function TermsPage() {
         .
       </p>
 
-      <LegalSection title="An early test version">
+      <LegalSection title="Plan and payment">
         <p>
-          {APP_NAME} is free and still being tested. Features may change, and things may sometimes break or be
+          Using {APP_NAME} needs a plan: {formatRupees(PLANS.pro_year.amountPaise)} for one year, paid once through
+          Razorpay (which adds a small payment fee at checkout). Nothing renews automatically. Refunds follow our{" "}
+          <Link href="/refunds" className="font-medium text-accent underline-offset-4 hover:underline">
+            cancellation and refund policy
+          </Link>
+          . If your plan ends, your records stay in your account; you can pay again to keep using the app.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="A young product">
+        <p>
+          {APP_NAME} is new and still improving. Features may change, and things may sometimes break or be
           unavailable. Please tell us through <strong>Settings → Send feedback</strong> when they do.
         </p>
       </LegalSection>

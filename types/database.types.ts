@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_setting: {
+        Row: {
+          key: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       appointment: {
         Row: {
           case_id: string | null
@@ -33,6 +52,7 @@ export type Database = {
           status_changed_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           case_id?: string | null
           created_at?: string
@@ -153,6 +173,7 @@ export type Database = {
           specialty_id: string
           tooth_required: boolean
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -198,6 +219,7 @@ export type Database = {
           pg_id: string
           screen: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -242,6 +264,7 @@ export type Database = {
           updated_at: string
           visit_id: string | null
         }
+        ComputedFields: never
         Insert: {
           captured_on?: string
           case_id: string
@@ -351,6 +374,7 @@ export type Database = {
           reminder: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id: string
           channel?: string
@@ -413,6 +437,7 @@ export type Database = {
           sort_order: number
           stage_id: string | null
         }
+        ComputedFields: never
         Insert: {
           case_type_id: string
           code: string
@@ -501,6 +526,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           created_at?: string
@@ -552,6 +578,7 @@ export type Database = {
           tooth: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           case_type_id: string
           completed_at?: string | null
@@ -638,6 +665,8 @@ export type Database = {
       }
       payment: {
         Row: {
+          access_from: string | null
+          access_until: string | null
           amount_paise: number
           created_at: string
           currency: string
@@ -651,7 +680,10 @@ export type Database = {
           receipt: string
           status: string
         }
+        ComputedFields: never
         Insert: {
+          access_from?: string | null
+          access_until?: string | null
           amount_paise: number
           created_at?: string
           currency?: string
@@ -666,6 +698,8 @@ export type Database = {
           status?: string
         }
         Update: {
+          access_from?: string | null
+          access_until?: string | null
           amount_paise?: number
           created_at?: string
           currency?: string
@@ -704,6 +738,7 @@ export type Database = {
           updated_at: string
           weekday: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -751,6 +786,7 @@ export type Database = {
           target: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           case_type_id: string
           created_at?: string
@@ -816,6 +852,7 @@ export type Database = {
           pg_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_min?: number | null
@@ -861,10 +898,11 @@ export type Database = {
           scheduling_mode: string
           slot_step_min: number
           updated_at: string
-          working_hours: Json
+          working_hours: NonNullable<Json>
           wrap_up_reminded_on: string | null
           wrap_up_reminder_time: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           pg_id?: string
@@ -872,7 +910,7 @@ export type Database = {
           scheduling_mode?: string
           slot_step_min?: number
           updated_at?: string
-          working_hours?: Json
+          working_hours?: NonNullable<Json>
           wrap_up_reminded_on?: string | null
           wrap_up_reminder_time?: string | null
         }
@@ -883,7 +921,7 @@ export type Database = {
           scheduling_mode?: string
           slot_step_min?: number
           updated_at?: string
-          working_hours?: Json
+          working_hours?: NonNullable<Json>
           wrap_up_reminded_on?: string | null
           wrap_up_reminder_time?: string | null
         }
@@ -908,6 +946,7 @@ export type Database = {
           specialty_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           college: string
           created_at?: string
@@ -954,6 +993,7 @@ export type Database = {
           target: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1007,6 +1047,7 @@ export type Database = {
           stage_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_min?: number | null
@@ -1073,6 +1114,7 @@ export type Database = {
           pg_id: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -1112,6 +1154,7 @@ export type Database = {
           name: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1147,6 +1190,7 @@ export type Database = {
           partial_gap_min_days: number | null
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           case_type_id: string
           code: string
@@ -1241,6 +1285,7 @@ export type Database = {
           updated_at: string
           visit_date: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           case_id: string
@@ -1371,6 +1416,7 @@ export type Database = {
           updated_at: string
           visit_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1448,6 +1494,7 @@ export type Database = {
           status: string | null
           tooth: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "appointment_case_same_patient"
@@ -1515,6 +1562,7 @@ export type Database = {
           status: string | null
           tooth: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "patient_case_patient_same_pg"
@@ -1553,6 +1601,7 @@ export type Database = {
           visit_date: string | null
           visit_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "case_type_specialty_id_fkey"
@@ -1592,6 +1641,7 @@ export type Database = {
           started_on: string | null
           status: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "patient_case_patient_same_pg"
@@ -1644,7 +1694,7 @@ export type Database = {
         }
         Returns: string
       }
-      ist_today: { Args: never; Returns: string }
+      ist_today: { Args: Record<PropertyKey, never>; Returns: string }
       record_visit: {
         Args: {
           p_case_id: string

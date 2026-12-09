@@ -17,6 +17,9 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/privacy")).toBe(true);
     expect(isPublicPath("/terms")).toBe(true);
     expect(isPublicPath("/api/push/wrap-up")).toBe(true);
+    expect(isPublicPath("/api/payments/webhook")).toBe(true);
+    expect(isPublicPath("/refunds")).toBe(true);
+    expect(isPublicPath("/contact")).toBe(true);
     expect(isPublicPath("/offline")).toBe(true);
     expect(isPublicPath("/dev/ui")).toBe(true);
   });
@@ -27,6 +30,9 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/set-password")).toBe(false);
     expect(isPublicPath("/api/files/abc")).toBe(false);
     expect(isPublicPath("/api/push/other")).toBe(false);
+    expect(isPublicPath("/api/payments/verify")).toBe(false);
+    expect(isPublicPath("/api/payments/create-order")).toBe(false);
+    expect(isPublicPath("/plan")).toBe(false);
     expect(isPublicPath("/loginx")).toBe(false);
     expect(isPublicPath("/authx")).toBe(false);
   });

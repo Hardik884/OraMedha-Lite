@@ -19,8 +19,22 @@ export const SET_PASSWORD_PATH = "/set-password";
 /** Reachable without signing in. None of these show patient data. */
 /** The push scheduler calls this without a session; the route checks its secret. */
 export const PUSH_SCHEDULER_PATH = "/api/push/wrap-up";
+/** Razorpay's payment notifications arrive without a session; the route checks their signature. */
+export const PAYMENT_WEBHOOK_PATH = "/api/payments/webhook";
 
-const PUBLIC_PATHS = [LOGIN_PATH, FORGOT_PASSWORD_PATH, "/auth", "/privacy", "/terms", "/offline", "/dev/ui", PUSH_SCHEDULER_PATH];
+const PUBLIC_PATHS = [
+  LOGIN_PATH,
+  FORGOT_PASSWORD_PATH,
+  "/auth",
+  "/privacy",
+  "/terms",
+  "/refunds",
+  "/contact",
+  "/offline",
+  "/dev/ui",
+  PUSH_SCHEDULER_PATH,
+  PAYMENT_WEBHOOK_PATH,
+];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

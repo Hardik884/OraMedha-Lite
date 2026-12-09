@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentPg } from "@/lib/pg/current";
+import { getAccess } from "@/lib/payments/access";
 import { getLogEntries, getProgressCases, getSpecialtiesAndCaseTypes } from "@/lib/data/progress";
 import { logbookEntries } from "@/lib/progress/count";
 import { parseLogbookQuery } from "@/lib/progress/query";
@@ -21,6 +22,7 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 export async function GET(request: NextRequest) {
   const current = await getCurrentPg();
   if (current.state !== "ready") return new NextResponse("Sign in", { status: 401, headers: NO_STORE });
+  if (!(await getAccess()).allowed) return new NextResponse("Payment required", { status: 402, headers: NO_STORE });
   const pg = current.pg;
 
   const sp = request.nextUrl.searchParams;

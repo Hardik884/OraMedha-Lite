@@ -3,6 +3,7 @@ import { AppBar } from "@/components/layout/AppBar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { PgAvatarLink } from "@/components/layout/PgAvatarLink";
 import { getCurrentPg } from "@/lib/pg/current";
+import { getAccess, PLAN_PATH } from "@/lib/payments/access";
 import { LOGIN_PATH, ONBOARDING_PATH, WELCOME_PATH } from "@/lib/auth/routes";
 
 /**
@@ -17,6 +18,8 @@ export default async function TabsLayout({ children }: { children: React.ReactNo
   const current = await getCurrentPg();
   if (current.state === "signed-out") redirect(LOGIN_PATH);
   if (current.state === "needs-onboarding") redirect(ONBOARDING_PATH);
+  // The paywall: no paid access (when it is switched on) → the Plan screen.
+  if (!(await getAccess()).allowed) redirect(PLAN_PATH);
   const { pg } = current;
   // The short first-run guide, once.
   if (!pg.guideSeen) redirect(WELCOME_PATH);

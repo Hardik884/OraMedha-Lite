@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getAccess } from "@/lib/payments/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/ids";
 import { CASE_FILES_BUCKET, displayName, extensionFor, isFileKind } from "@/lib/files/rules";
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const supabase = await createServerClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return new NextResponse("Sign in", { status: 401, headers: { "Cache-Control": "no-store" } });
+  if (!(await getAccess()).allowed) return new NextResponse("Payment required", { status: 402, headers: { "Cache-Control": "no-store" } });
 
   const { data: file } = await supabase
     .from("file")

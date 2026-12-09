@@ -9,3 +9,9 @@ export const APP_SHORT_NAME = "OM Resident";
 
 /** The quieter second word of the logo lockup: "OraMedha Resident". */
 export const WORDMARK_EDITION = "Resident";
+
+/**
+ * Where PGs (and Razorpay) can reach the team. Shown on the Contact and
+ * Refund pages. ⚠ Must be a mailbox someone reads.
+ */
+export const CONTACT_EMAIL = "support@oramedha.com";

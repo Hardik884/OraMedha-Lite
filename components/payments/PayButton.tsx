@@ -38,11 +38,14 @@ export function PayButton({
   label,
   description,
   prefill,
+  successHref,
 }: {
   plan: PlanId;
   label: string;
   description: string;
   prefill: { name: string; email: string | null };
+  /** Where to go once paid (e.g. Today, from the paywall); otherwise the page refreshes. */
+  successHref?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -108,7 +111,8 @@ export function PayButton({
         setMessage({ tone: "error", text: body.error ?? "We couldn't confirm the payment. Please contact the OraMedha team." });
       } else {
         setMessage({ tone: "ok", text: "Payment received. Thank you!" });
-        router.refresh();
+        if (successHref) router.replace(successHref);
+        else router.refresh();
       }
     } catch {
       setMessage({

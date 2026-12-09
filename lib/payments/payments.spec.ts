@@ -1,7 +1,15 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MIN_AMOUNT_PAISE, PLANS, formatRupees, planById } from "./plans";
-import { expectedSignature, isTestKey, newReceipt, parseCheckoutResult, signatureMatches } from "./razorpay";
+import { MIN_AMOUNT_PAISE, PLANS, formatRupees, nextAccessPeriod, planById } from "./plans";
+import {
+  expectedSignature,
+  isTestKey,
+  newReceipt,
+  paidEventFrom,
+  parseCheckoutResult,
+  signatureMatches,
+  webhookSignatureMatches,
+} from "./razorpay";
 
 const SECRET = "test-secret-not-real";
 const ORDER = "order_ABC123def456";
@@ -10,7 +18,8 @@ const GOOD = createHmac("sha256", SECRET).update(`${ORDER}|${PAYMENT}`).digest("
 
 describe("plans", () => {
   it("knows its plans and nothing else", () => {
-    expect(planById("pro_year")?.amountPaise).toBe(99_900);
+    expect(planById("pro_year")?.amountPaise).toBe(19_900);
+    expect(planById("pro_year")?.accessDays).toBe(365);
     expect(planById("toString")).toBeNull();
     expect(planById("free_forever")).toBeNull();
     expect(planById(5)).toBeNull();
@@ -24,6 +33,20 @@ describe("plans", () => {
     expect(formatRupees(99_900)).toBe("₹999");
     expect(formatRupees(12_350)).toBe("₹123.50");
     expect(formatRupees(10_000_000)).toBe("₹1,00,000");
+  });
+});
+
+describe("nextAccessPeriod", () => {
+  const now = new Date("2026-12-09T10:00:00Z");
+  it("starts now for a first payment or after access has ended", () => {
+    expect(nextAccessPeriod(null, now, 365)).toEqual({ from: now, until: new Date("2027-12-09T10:00:00Z") });
+    expect(nextAccessPeriod(new Date("2026-01-01T00:00:00Z"), now, 365).from).toEqual(now);
+  });
+
+  it("adds a renewal after the current access, so no days are lost", () => {
+    const until = new Date("2027-03-01T00:00:00Z");
+    // 2028 is a leap year: 365 days after 1 Mar 2027 is 29 Feb 2028.
+    expect(nextAccessPeriod(until, now, 365)).toEqual({ from: until, until: new Date("2028-02-29T00:00:00Z") });
   });
 });
 
@@ -74,5 +97,35 @@ describe("helpers", () => {
     expect(isTestKey("rzp_test_abc")).toBe(true);
     expect(isTestKey("rzp_live_abc")).toBe(false);
     expect(isTestKey(undefined)).toBe(false);
+  });
+});
+
+describe("payment notifications (webhooks)", () => {
+  const WEBHOOK_SECRET = "webhook-secret-not-real";
+  const captured = {
+    event: "payment.captured",
+    payload: { payment: { entity: { id: PAYMENT, order_id: ORDER, status: "captured", amount: 20_298 } } },
+  };
+  const raw = JSON.stringify(captured);
+  const sig = createHmac("sha256", WEBHOOK_SECRET).update(raw).digest("hex");
+
+  it("checks Razorpay's signature on the exact raw body", () => {
+    expect(webhookSignatureMatches(raw, sig, WEBHOOK_SECRET)).toBe(true);
+    expect(webhookSignatureMatches(raw + " ", sig, WEBHOOK_SECRET)).toBe(false);
+    expect(webhookSignatureMatches(raw, sig, "other-secret")).toBe(false);
+    expect(webhookSignatureMatches(raw, null, WEBHOOK_SECRET)).toBe(false);
+    expect(webhookSignatureMatches(raw, sig, "")).toBe(false);
+  });
+
+  it("reads the paid payment from captured / order.paid events", () => {
+    expect(paidEventFrom(captured)).toEqual({ orderId: ORDER, paymentId: PAYMENT });
+    expect(paidEventFrom({ ...captured, event: "order.paid" })).toEqual({ orderId: ORDER, paymentId: PAYMENT });
+  });
+
+  it("ignores everything else", () => {
+    expect(paidEventFrom({ ...captured, event: "payment.failed" })).toBeNull();
+    expect(paidEventFrom({ event: "payment.captured", payload: { payment: { entity: { id: PAYMENT, order_id: ORDER, status: "authorized" } } } })).toBeNull();
+    expect(paidEventFrom({ event: "payment.captured", payload: {} })).toBeNull();
+    expect(paidEventFrom(null)).toBeNull();
   });
 });

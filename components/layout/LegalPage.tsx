@@ -49,23 +49,32 @@ export function LegalList({ items }: { items: React.ReactNode[] }) {
   );
 }
 
-/** "Privacy · Terms" — on the login screen and at the foot of each legal page. */
+/** Privacy · Terms · Refunds · Contact — on the login and Plan screens and at the foot of each legal page. */
 export function LegalLinks({ className }: { className?: string }) {
   const link =
     "inline-flex h-11 items-center rounded-lg px-2 text-sm text-text-secondary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  const items = [
+    { href: "/privacy", label: "Privacy" },
+    { href: "/terms", label: "Terms" },
+    { href: "/refunds", label: "Refunds" },
+    { href: "/contact", label: "Contact" },
+  ];
   return (
     <nav aria-label="Legal" className={className}>
-      <div className="flex items-center justify-center gap-1">
-        <Link href="/privacy" className={link}>
-          Privacy policy
-        </Link>
-        <span className="text-text-disabled" aria-hidden>
-          ·
-        </span>
-        <Link href="/terms" className={link}>
-          Terms of service
-        </Link>
-      </div>
+      <ul className="flex flex-wrap items-center justify-center gap-x-1">
+        {items.map((item, i) => (
+          <li key={item.href} className="flex items-center gap-x-1">
+            {i > 0 && (
+              <span className="text-text-disabled" aria-hidden>
+                ·
+              </span>
+            )}
+            <Link href={item.href} className={link}>
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

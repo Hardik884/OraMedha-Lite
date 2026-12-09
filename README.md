@@ -98,6 +98,31 @@ Environment (in `.env.local` and in Vercel → Settings → Environment Variable
 
 One-time hosted setup (already done for resident.oramedha.com): enable `pg_cron` and `pg_net`, create the Vault secret, and schedule the job `wrap-up-reminders` (`*/15 * * * *`) that POSTs to the route with the secret. Changing the secret means updating both Vercel and Vault. Check runs in Supabase → Integrations → Cron → `wrap-up-reminders`.
 
+## Payments and the paywall (Razorpay)
+
+PGs pay **₹199 for a year** (`lib/payments/plans.ts`), once, by UPI, card or net banking through **Razorpay Standard Checkout**. Razorpay's ~2% fee is added for the PG at checkout (Razorpay dashboard → convenience fee), so the full ₹199 reaches us. Nothing renews automatically.
+
+- **Plan screen (`/plan`)**: Pay → `POST /api/payments/create-order` (the server sets the price) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `order_id|payment_id` with the key secret) → a year of access, starting when any current access ends.
+- **Payment notifications (`POST /api/payments/webhook`)**: Razorpay's `payment.captured` / `order.paid`, signed with the webhook secret. Records the payment even if the PG closed the app before verify ran. Either path may come first; both are safe to repeat.
+- **`payment` table**: read-own (RLS); only the server writes (service role key, after a signature check).
+- **The paywall** is a switch in the database, `app_setting.paywall`, **off** by default. When on, a PG without paid access is sent to `/plan` from every app screen, file and export links answer 402, and the database refuses new patients, cases, visits, appointments and files (a trigger, so it also covers the `SECURITY DEFINER` functions). Existing records are never touched.
+  - Turn on (hosted): `update public.app_setting set value = 'true' where key = 'paywall';`
+  - Turn off: the same with `'false'`.
+  - Turn it on only once production has **live** Razorpay keys: with test keys anyone can "pay" with a test UPI ID.
+- **Policies** Razorpay checks: `/privacy`, `/terms`, `/refunds`, `/contact` (contact email in `lib/brand/name.ts`).
+
+Environment (`.env.local`, and Vercel → Settings → Environment Variables, Production + Preview):
+
+| Name | What |
+|---|---|
+| `RAZORPAY_KEY_ID` | API key id (`rzp_test_…` / `rzp_live_…`) |
+| `RAZORPAY_KEY_SECRET` | API key secret (server only) |
+| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | the same key id, for the browser checkout |
+| `RAZORPAY_WEBHOOK_SECRET` | the secret set on the Razorpay webhook (server only) |
+| `SUPABASE_SERVICE_ROLE_KEY` | lets the server record verified payments (server only) |
+
+Razorpay dashboard: **Webhooks** → URL `https://resident.oramedha.com/api/payments/webhook`, events `payment.captured` and `order.paid`, secret = `RAZORPAY_WEBHOOK_SECRET`.
+
 ## Procedure templates
 
 All clinical knowledge (specialties, case types, stages, durations, gaps, next steps, modifiers) lives in database rows seeded by `supabase/migrations/*_seed_procedure_templates.sql`. Every seeded value has `is_placeholder = true` until confirmed with PGs. App code never names a stage.
@@ -116,4 +141,5 @@ All clinical knowledge (specialties, case types, stages, durations, gaps, next s
 | `test/db/` | Database specs run against the local stack (`npm run test:db`) |
 | `middleware.ts` | Session refresh + sign-in redirect |
 | `app/api/push/wrap-up`, `lib/push/` | Wrap-up reminder: scheduler route, sending, phone subscription |
+| `app/plan`, `app/api/payments/*`, `lib/payments/` | Plan, Razorpay checkout, payment notifications, paywall |
 | `scripts/make-icons.mjs` | Regenerates PWA icons from the brand mark (`npm run icons`) |

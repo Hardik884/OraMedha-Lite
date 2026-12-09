@@ -7,6 +7,8 @@ import {
   Compass,
   FileText,
   KeyRound,
+  Mail,
+  ReceiptText,
   Wallet,
   BellRing,
   Smartphone,
@@ -23,6 +25,9 @@ import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsRow";
 import { ReminderPicker } from "@/components/settings/ReminderPicker";
 import { SignOutButton } from "@/components/settings/SignOutButton";
 import { requirePg } from "@/lib/pg/require";
+import { getAccess } from "@/lib/payments/access";
+import { CONTACT_EMAIL } from "@/lib/brand/name";
+import { formatShortDate, istDateOf } from "@/lib/dates";
 import { getBlockedTimes, getModifierDefaults, getPreferences, getStageDefaults } from "@/lib/data/settings";
 import { getTargets } from "@/lib/data/progress";
 import { settingsBackHref } from "@/lib/feedback/screen";
@@ -38,6 +43,7 @@ function plural(n: number, one: string, many: string) {
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const pg = await requirePg();
+  const access = await getAccess();
   const { from } = await searchParams;
   const [prefs, blocks, stageDefaults, modifiers, targets] = await Promise.all([
     getPreferences(),
@@ -151,7 +157,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               title="Password"
               summary="Set or change the password for email sign-in"
             />
-            <SettingsRow href="/settings/plan" icon={Wallet} title="Plan" summary="Pay by UPI, card or net banking" />
+            <SettingsRow
+              href="/plan"
+              icon={Wallet}
+              title="Plan"
+              summary={access.accessUntil ? `Active until ${formatShortDate(istDateOf(access.accessUntil))}` : "₹199 for a year · UPI, card or net banking"}
+            />
           </ul>
         </SettingsGroup>
 
@@ -178,6 +189,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             />
             <SettingsRow href="/privacy" icon={ShieldCheck} title="Privacy policy" summary="What the app keeps, and who sees it" />
             <SettingsRow href="/terms" icon={FileText} title="Terms of service" />
+            <SettingsRow href="/refunds" icon={ReceiptText} title="Refund policy" />
+            <SettingsRow href="/contact" icon={Mail} title="Contact us" summary={CONTACT_EMAIL} />
           </ul>
         </SettingsGroup>
 

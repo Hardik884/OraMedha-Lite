@@ -45,6 +45,7 @@ Seed data for v0.1 may include a few templates (e.g. Endo and Prostho) purely to
 - Local testing never uses Google: `npm run dev:local` offers a local-only email test sign-in that refuses to exist against the hosted project (`lib/auth/test-sign-in.ts`).
 - Vitest for tests
 - Installable PWA (PGs open a link and "add to home screen")
+- Payments: Razorpay Standard Checkout, ₹199/year, behind a paywall switch in the database (`app_setting.paywall`). Payments are written only by the server after a signature check (README → Payments).
 
 ## Data model principles
 - Core tables: pg_profile, patient, case, visit, appointment, file, procedure_template (specialty / case type / stage / rule), pg_settings (availability, blocked times, overrides, reminder timing).
