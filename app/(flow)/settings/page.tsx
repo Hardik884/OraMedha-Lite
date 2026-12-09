@@ -7,6 +7,7 @@ import {
   Compass,
   FileText,
   KeyRound,
+  Wallet,
   BellRing,
   Smartphone,
   MessageSquareText,
@@ -150,6 +151,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               title="Password"
               summary="Set or change the password for email sign-in"
             />
+            <SettingsRow href="/settings/plan" icon={Wallet} title="Plan" summary="Pay by UPI, card or net banking" />
           </ul>
         </SettingsGroup>
 

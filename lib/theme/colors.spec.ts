@@ -20,6 +20,7 @@ describe("THEME_COLORS mirrors app/globals.css", () => {
   it("light values match the @theme block", () => {
     expect(tokenIn(/@theme \{/, "color-background")).toBe(THEME_COLORS.light.background);
     expect(tokenIn(/@theme \{/, "color-text-primary")).toBe(THEME_COLORS.light.textPrimary);
+    expect(tokenIn(/@theme \{/, "color-accent")).toBe(THEME_COLORS.light.accent);
   });
 
   it("dark values match the .dark block", () => {

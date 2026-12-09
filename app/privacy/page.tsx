@@ -64,6 +64,15 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Payments">
+        <p>
+          If you pay for a plan, the payment is handled by Razorpay, an RBI-authorised payment aggregator. You enter
+          your UPI, card or bank details on Razorpay&apos;s secure page; we never see or store them. We keep a record
+          of what you paid for, the amount, the date and Razorpay&apos;s payment reference. We pass your name and
+          email to Razorpay only to fill in its payment form for you.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Cookies and your device">
         <p>
           The app uses cookies only to keep you signed in, and remembers your light/dark choice on your device.

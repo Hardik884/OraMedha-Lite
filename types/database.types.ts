@@ -636,6 +636,59 @@ export type Database = {
           },
         ]
       }
+      payment: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          currency: string
+          id: string
+          order_id: string
+          paid_at: string | null
+          payment_id: string | null
+          pg_id: string
+          plan: string
+          provider: string
+          receipt: string
+          status: string
+        }
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          currency?: string
+          id?: string
+          order_id: string
+          paid_at?: string | null
+          payment_id?: string | null
+          pg_id: string
+          plan: string
+          provider?: string
+          receipt: string
+          status?: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          order_id?: string
+          paid_at?: string | null
+          payment_id?: string | null
+          pg_id?: string
+          plan?: string
+          provider?: string
+          receipt?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_pg_id_fkey"
+            columns: ["pg_id"]
+            isOneToOne: false
+            referencedRelation: "pg_profile"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pg_blocked_time: {
         Row: {
           created_at: string
