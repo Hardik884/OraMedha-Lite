@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_grant: {
+        Row: {
+          created_at: string
+          email: string
+          granted_until: string | null
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          granted_until?: string | null
+          note?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          granted_until?: string | null
+          note?: string | null
+        }
+        Relationships: []
+      }
       app_setting: {
         Row: {
           key: string
@@ -1695,6 +1717,14 @@ export type Database = {
         Returns: string
       }
       ist_today: { Args: Record<PropertyKey, never>; Returns: string }
+      my_access: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          free_access: boolean
+          paid_until: string
+          paywall: boolean
+        }[]
+      }
       record_visit: {
         Args: {
           p_case_id: string

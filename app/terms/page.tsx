@@ -21,12 +21,14 @@ export default function TermsPage() {
 
       <LegalSection title="Plan and payment">
         <p>
-          Using {APP_NAME} needs a plan: {formatRupees(PLANS.pro_year.amountPaise)} for one year, paid once through
-          Razorpay (which adds a small payment fee at checkout). Nothing renews automatically. Refunds follow our{" "}
+          Using {APP_NAME} needs a one-time payment of {formatRupees(PLANS.lifetime.amountPaise)} for lifetime
+          access, through Razorpay (which adds a small payment fee at checkout). There is no subscription. Refunds
+          follow our{" "}
           <Link href="/refunds" className="font-medium text-accent underline-offset-4 hover:underline">
             cancellation and refund policy
           </Link>
-          . If your plan ends, your records stay in your account; you can pay again to keep using the app.
+          . &ldquo;Lifetime&rdquo; means for as long as we run {APP_NAME}; if we ever close it, we&apos;ll give
+          you plenty of notice and a way to export your records.
         </p>
       </LegalSection>
 

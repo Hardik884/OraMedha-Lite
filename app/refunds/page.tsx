@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Cancellation and refund policy" };
 
 /** Public: required by the payment gateway, linked from the Plan screen and every legal page. */
 export default function RefundsPage() {
-  const plan = PLANS.pro_year;
+  const plan = PLANS.lifetime;
   return (
     <LegalPage title="Cancellation and refund policy" updated="9 December 2026">
       <p>
@@ -18,16 +18,16 @@ export default function RefundsPage() {
 
       <LegalSection title="What you pay for">
         <p>
-          {APP_NAME} costs <strong>{formatRupees(plan.amountPaise)} for one year</strong> of access, paid once.
-          Razorpay adds a small payment fee (about 2%) at checkout, shown before you pay. There is no automatic
-          renewal: when your year ends, the app asks whether you want to pay for another year.
+          {APP_NAME} costs <strong>{formatRupees(plan.amountPaise)}, paid once, for lifetime access</strong>.
+          Razorpay adds a small payment fee (about 2%) at checkout, shown before you pay. It is not a subscription:
+          nothing is ever charged again.
         </p>
       </LegalSection>
 
       <LegalSection title="Cancellation">
         <p>
-          There is nothing to cancel. Nothing is charged automatically, so if you don&apos;t pay again, your access
-          simply ends at the end of the year you paid for. Your records stay in your account.
+          There is nothing to cancel: it&apos;s a single payment, with no subscription and nothing charged
+          automatically.
         </p>
       </LegalSection>
 
@@ -35,14 +35,14 @@ export default function RefundsPage() {
         <p>We refund the full amount you paid, including the payment fee, if:</p>
         <LegalList
           items={[
-            "you were charged twice for the same year (a duplicate payment);",
+            "you were charged twice (a duplicate payment);",
             "you were charged but your access wasn't turned on, and we can't fix it within 2 working days;",
-            "a fault on our side stopped you using the app for a long stretch of the year you paid for.",
+            "a fault on our side stops you using the app and we can't fix it in reasonable time.",
           ]}
         />
         <p>
           You can also ask for a refund within 7 days of paying for any other reason; we&apos;ll look at each request
-          fairly. After 7 days, payments for the current year are not refundable except in the cases above.
+          fairly. After 7 days, payments are not refundable except in the cases above.
         </p>
       </LegalSection>
 

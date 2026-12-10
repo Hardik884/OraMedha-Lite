@@ -27,7 +27,6 @@ import { SignOutButton } from "@/components/settings/SignOutButton";
 import { requirePg } from "@/lib/pg/require";
 import { getAccess } from "@/lib/payments/access";
 import { CONTACT_EMAIL } from "@/lib/brand/name";
-import { formatShortDate, istDateOf } from "@/lib/dates";
 import { getBlockedTimes, getModifierDefaults, getPreferences, getStageDefaults } from "@/lib/data/settings";
 import { getTargets } from "@/lib/data/progress";
 import { settingsBackHref } from "@/lib/feedback/screen";
@@ -161,7 +160,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               href="/plan"
               icon={Wallet}
               title="Plan"
-              summary={access.accessUntil ? `Active until ${formatShortDate(istDateOf(access.accessUntil))}` : "₹199 for a year · UPI, card or net banking"}
+              summary={access.accessUntil ? "Lifetime access" : access.freeAccess ? "Free access" : "₹199 once, for life · UPI, card or net banking"}
             />
           </ul>
         </SettingsGroup>

@@ -35,7 +35,7 @@ async function grantAccess(pgId: string, untilMs: number) {
   const now = Date.now();
   const { error } = await admin.from("payment").insert({
     pg_id: pgId,
-    plan: "pro_year",
+    plan: "lifetime",
     amount_paise: 19_900,
     order_id: `order_${randomUUID().replace(/-/g, "").slice(0, 14)}`,
     receipt: "om_test",
@@ -89,5 +89,32 @@ describe("paywall", () => {
     await setPaywall(true);
     await grantAccess(pg.id, Date.now() + 365 * 24 * 3600_000);
     expect((await newPatient(pg.client)).error).toBeNull();
+  });
+
+  it("lets in a PG with free access from the team, and not after it's removed", async () => {
+    const email = `free-${randomUUID()}@oramedha.test`;
+    const { data: created } = await admin.auth.admin.createUser({ email, password: `pw-${randomUUID()}`, email_confirm: true });
+    const client = createClient<Database>(URL, process.env.TEST_SUPABASE_ANON_KEY!, noSession);
+    const password = `pw-${randomUUID()}`;
+    await admin.auth.admin.updateUserById(created.user!.id, { password });
+    await client.auth.signInWithPassword({ email, password });
+    await client.from("pg_profile").insert({ id: created.user!.id, full_name: "Free PG", college: "Test College", specialty_id: ct.specialtyId });
+    await client.from("pg_preferences").insert({});
+    await setPaywall(true);
+
+    expect((await newPatient(client)).error?.message).toContain("payment required");
+
+    expect((await admin.from("access_grant").insert({ email, note: "test" })).error).toBeNull();
+    expect((await newPatient(client)).error).toBeNull();
+    const mine = (await client.rpc("my_access").single()).data;
+    expect(mine).toMatchObject({ paywall: true, free_access: true });
+
+    await admin.from("access_grant").delete().eq("email", email);
+    expect((await newPatient(client)).error?.message).toContain("payment required");
+  });
+
+  it("keeps the free-access list out of the API", async () => {
+    expect((await pg.client.from("access_grant").select("email")).error).not.toBeNull();
+    expect((await pg.client.from("access_grant").insert({ email: "me@oramedha.test" })).error).not.toBeNull();
   });
 });

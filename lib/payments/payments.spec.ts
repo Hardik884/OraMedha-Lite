@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MIN_AMOUNT_PAISE, PLANS, formatRupees, nextAccessPeriod, planById } from "./plans";
+import { LIFETIME_UNTIL, MIN_AMOUNT_PAISE, PLANS, formatRupees, isLifetime, nextAccessPeriod, planById } from "./plans";
 import {
   expectedSignature,
   isTestKey,
@@ -18,8 +18,9 @@ const GOOD = createHmac("sha256", SECRET).update(`${ORDER}|${PAYMENT}`).digest("
 
 describe("plans", () => {
   it("knows its plans and nothing else", () => {
-    expect(planById("pro_year")?.amountPaise).toBe(19_900);
-    expect(planById("pro_year")?.accessDays).toBe(365);
+    expect(planById("lifetime")?.amountPaise).toBe(19_900);
+    expect(planById("lifetime")?.accessDays).toBeNull();
+    expect(planById("pro_year")).toBeNull();
     expect(planById("toString")).toBeNull();
     expect(planById("free_forever")).toBeNull();
     expect(planById(5)).toBeNull();
@@ -38,6 +39,14 @@ describe("plans", () => {
 
 describe("nextAccessPeriod", () => {
   const now = new Date("2026-12-09T10:00:00Z");
+  it("gives lifetime access for a lifetime plan", () => {
+    expect(nextAccessPeriod(null, now, null)).toEqual({ from: now, until: LIFETIME_UNTIL });
+    expect(isLifetime(LIFETIME_UNTIL)).toBe(true);
+    expect(isLifetime(LIFETIME_UNTIL.toISOString())).toBe(true);
+    expect(isLifetime("2027-12-09T10:00:00Z")).toBe(false);
+    expect(isLifetime(null)).toBe(false);
+  });
+
   it("starts now for a first payment or after access has ended", () => {
     expect(nextAccessPeriod(null, now, 365)).toEqual({ from: now, until: new Date("2027-12-09T10:00:00Z") });
     expect(nextAccessPeriod(new Date("2026-01-01T00:00:00Z"), now, 365).from).toEqual(now);

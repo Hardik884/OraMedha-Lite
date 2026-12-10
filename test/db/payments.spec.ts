@@ -25,7 +25,7 @@ beforeAll(async () => {
 describe("payment", () => {
   it("lets a PG read only their own payments", async () => {
     const id = orderId();
-    const inserted = await admin.from("payment").insert({ pg_id: a.id, plan: "pro_year", amount_paise: 99_900, order_id: id, receipt: "om_test" });
+    const inserted = await admin.from("payment").insert({ pg_id: a.id, plan: "lifetime", amount_paise: 99_900, order_id: id, receipt: "om_test" });
     expect(inserted.error).toBeNull();
     expect((await a.client.from("payment").select("order_id").eq("order_id", id)).data).toEqual([{ order_id: id }]);
     expect((await b.client.from("payment").select("order_id").eq("order_id", id)).data).toEqual([]);
@@ -34,11 +34,11 @@ describe("payment", () => {
   it("never lets a PG create a payment or mark one paid", async () => {
     const forged = await a.client
       .from("payment")
-      .insert({ pg_id: a.id, plan: "pro_year", amount_paise: 100, order_id: orderId(), receipt: "om_forged" });
+      .insert({ pg_id: a.id, plan: "lifetime", amount_paise: 100, order_id: orderId(), receipt: "om_forged" });
     expect(forged.error).not.toBeNull();
 
     const id = orderId();
-    await admin.from("payment").insert({ pg_id: a.id, plan: "pro_year", amount_paise: 99_900, order_id: id, receipt: "om_test" });
+    await admin.from("payment").insert({ pg_id: a.id, plan: "lifetime", amount_paise: 99_900, order_id: id, receipt: "om_test" });
     await a.client
       .from("payment")
       .update({ status: "paid", payment_id: "pay_FORGED000001", paid_at: new Date().toISOString() })
@@ -48,9 +48,9 @@ describe("payment", () => {
   });
 
   it("refuses amounts under ₹1 and a paid row without its payment id", async () => {
-    expect((await admin.from("payment").insert({ pg_id: a.id, plan: "pro_year", amount_paise: 99, order_id: orderId(), receipt: "x" })).error).not.toBeNull();
+    expect((await admin.from("payment").insert({ pg_id: a.id, plan: "lifetime", amount_paise: 99, order_id: orderId(), receipt: "x" })).error).not.toBeNull();
     expect(
-      (await admin.from("payment").insert({ pg_id: a.id, plan: "pro_year", amount_paise: 99_900, order_id: orderId(), receipt: "x", status: "paid" })).error,
+      (await admin.from("payment").insert({ pg_id: a.id, plan: "lifetime", amount_paise: 99_900, order_id: orderId(), receipt: "x", status: "paid" })).error,
     ).not.toBeNull();
   });
 });

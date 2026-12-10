@@ -100,15 +100,18 @@ One-time hosted setup (already done for resident.oramedha.com): enable `pg_cron`
 
 ## Payments and the paywall (Razorpay)
 
-PGs pay **₹199 for a year** (`lib/payments/plans.ts`), once, by UPI, card or net banking through **Razorpay Standard Checkout**. Razorpay's ~2% fee is added for the PG at checkout (Razorpay dashboard → convenience fee), so the full ₹199 reaches us. Nothing renews automatically.
+PGs pay **₹199 once, for lifetime access** (`lib/payments/plans.ts`), by UPI, card or net banking through **Razorpay Standard Checkout**. Razorpay's ~2% fee is added for the PG at checkout (Razorpay dashboard → convenience fee), so the full ₹199 reaches us. No subscription.
 
-- **Plan screen (`/plan`)**: Pay → `POST /api/payments/create-order` (the server sets the price) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `order_id|payment_id` with the key secret) → a year of access, starting when any current access ends.
+- **Plan screen (`/plan`)**: Pay → `POST /api/payments/create-order` (the server sets the price) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `order_id|payment_id` with the key secret) → lifetime access.
 - **Payment notifications (`POST /api/payments/webhook`)**: Razorpay's `payment.captured` / `order.paid`, signed with the webhook secret. Records the payment even if the PG closed the app before verify ran. Either path may come first; both are safe to repeat.
 - **`payment` table**: read-own (RLS); only the server writes (service role key, after a signature check).
 - **The paywall** is a switch in the database, `app_setting.paywall`, **off** by default. When on, a PG without paid access is sent to `/plan` from every app screen, file and export links answer 402, and the database refuses new patients, cases, visits, appointments and files (a trigger, so it also covers the `SECURITY DEFINER` functions). Existing records are never touched.
   - Turn on (hosted): `update public.app_setting set value = 'true' where key = 'paywall';`
   - Turn off: the same with `'false'`.
   - Turn it on only once production has **live** Razorpay keys: with test keys anyone can "pay" with a test UPI ID.
+- **Free access** for chosen people (team, early testers), by email, works even before they sign up. Not reachable through the API; run on the hosted database:
+  - Give: `insert into public.access_grant (email, note) values ('name@example.com', 'team');` (add `granted_until` for an end date)
+  - Take away: `delete from public.access_grant where email = 'name@example.com';`
 - **Policies** Razorpay checks: `/privacy`, `/terms`, `/refunds`, `/contact` (contact email in `lib/brand/name.ts`).
 
 Environment (`.env.local`, and Vercel → Settings → Environment Variables, Production + Preview):

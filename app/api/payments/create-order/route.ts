@@ -5,7 +5,7 @@ import { MIN_AMOUNT_PAISE, planById } from "@/lib/payments/plans";
 import { newReceipt } from "@/lib/payments/razorpay";
 
 /**
- * POST /api/payments/create-order   { plan: "pro_year" }
+ * POST /api/payments/create-order   { plan: "lifetime" }
  *   → { order_id, amount, currency }
  *
  * Creates a Razorpay order for the signed-in PG. The browser names a plan;
