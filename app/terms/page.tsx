@@ -22,7 +22,7 @@ export default function TermsPage() {
       <LegalSection title="Plan and payment">
         <p>
           Using {APP_NAME} needs a one-time payment of {formatRupees(PLANS.lifetime.amountPaise)} for lifetime
-          access, through Razorpay (which adds a small payment fee at checkout). There is no subscription. Refunds
+          access, paid through Razorpay. There is no subscription. Refunds
           follow our{" "}
           <Link href="/refunds" className="font-medium text-accent underline-offset-4 hover:underline">
             cancellation and refund policy

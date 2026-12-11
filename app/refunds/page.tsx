@@ -19,8 +19,8 @@ export default function RefundsPage() {
       <LegalSection title="What you pay for">
         <p>
           {APP_NAME} costs <strong>{formatRupees(plan.amountPaise)}, paid once, for lifetime access</strong>.
-          Razorpay adds a small payment fee (about 2%) at checkout, shown before you pay. It is not a subscription:
-          nothing is ever charged again.
+          That is the full price: nothing is added at checkout. It is not a subscription: nothing is ever charged
+          again.
         </p>
       </LegalSection>
 
@@ -32,7 +32,7 @@ export default function RefundsPage() {
       </LegalSection>
 
       <LegalSection title="Refunds">
-        <p>We refund the full amount you paid, including the payment fee, if:</p>
+        <p>We refund the full amount you paid if:</p>
         <LegalList
           items={[
             "you were charged twice (a duplicate payment);",

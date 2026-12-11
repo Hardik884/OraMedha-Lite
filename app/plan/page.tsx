@@ -106,7 +106,7 @@ export default async function PlanPage() {
                 successHref={locked ? "/today" : undefined}
               />
               <p className="text-xs text-text-secondary">
-                One payment, no subscription. Razorpay adds a small payment fee (about 2%) at checkout. See the{" "}
+                One payment of {formatRupees(plan.amountPaise)}, no subscription, nothing added at checkout. See the{" "}
                 <Link href="/refunds" className="font-medium text-accent">
                   refund policy
                 </Link>

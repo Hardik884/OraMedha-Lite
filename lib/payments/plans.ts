@@ -2,9 +2,8 @@
  * What a PG can pay for. Prices live HERE, on the server — the browser only
  * says which plan, never how much, so nobody can pay ₹1 for a ₹199 plan.
  *
- * One plan: ₹199 once, for lifetime access. Razorpay's ~2% payment fee is
- * added on top at checkout (convenience fee, set in the Razorpay dashboard),
- * so the full ₹199 reaches the team.
+ * One plan: ₹199 once, for lifetime access. The PG pays exactly ₹199:
+ * nothing is added at checkout.
  */
 export type PlanId = "lifetime";
 

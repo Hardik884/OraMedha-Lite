@@ -100,7 +100,7 @@ One-time hosted setup (already done for resident.oramedha.com): enable `pg_cron`
 
 ## Payments and the paywall (Razorpay)
 
-PGs pay **₹199 once, for lifetime access** (`lib/payments/plans.ts`), by UPI, card or net banking through **Razorpay Standard Checkout**. Razorpay's ~2% fee is added for the PG at checkout (Razorpay dashboard → convenience fee), so the full ₹199 reaches us. No subscription.
+PGs pay **₹199 once, for lifetime access** (`lib/payments/plans.ts`), by UPI, card or net banking through **Razorpay Standard Checkout**. The PG pays exactly ₹199; nothing is added at checkout. No subscription.
 
 - **Plan screen (`/plan`)**: Pay → `POST /api/payments/create-order` (the server sets the price) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `order_id|payment_id` with the key secret) → lifetime access.
 - **Payment notifications (`POST /api/payments/webhook`)**: Razorpay's `payment.captured` / `order.paid`, signed with the webhook secret. Records the payment even if the PG closed the app before verify ran. Either path may come first; both are safe to repeat.
