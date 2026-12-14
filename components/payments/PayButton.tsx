@@ -6,14 +6,14 @@ import { CircleCheck, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { THEME_COLORS } from "@/lib/theme/colors";
 import { APP_NAME } from "@/lib/brand/name";
-import type { PlanId } from "@/lib/payments/plans";
 
 /**
- * "Pay": create an order on the server, open Razorpay's checkout (UPI, cards,
- * net banking — all on Razorpay's side; the app never sees payment details),
- * then send the result to the server to verify the signature.
+ * "Pay": start a monthly autopay on the server, then open Razorpay's checkout,
+ * where the PG makes the first payment and approves autopay in one go (the
+ * app never sees payment details). The result goes back to the server, which
+ * verifies the signature.
  */
-type CheckoutSuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
+type CheckoutSuccess = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RazorpayInstance = { open: () => void; on: (event: "payment.failed", cb: (r: { error?: { description?: string } }) => void) => void };
 type RazorpayConstructor = new (options: Record<string, unknown>) => RazorpayInstance;
 
@@ -34,13 +34,11 @@ function loadCheckout(): Promise<RazorpayConstructor> {
 }
 
 export function PayButton({
-  plan,
   label,
   description,
   prefill,
   successHref,
 }: {
-  plan: PlanId;
   label: string;
   description: string;
   prefill: { name: string; email: string | null };
@@ -57,25 +55,17 @@ export function PayButton({
     setBusy(true);
     setMessage(null);
     try {
-      const [Razorpay, orderRes] = await Promise.all([
-        loadCheckout(),
-        fetch("/api/payments/create-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plan }),
-        }),
-      ]);
-      const order = (await orderRes.json().catch(() => ({}))) as { order_id?: string; amount?: number; currency?: string; error?: string };
-      if (!orderRes.ok || !order.order_id) {
+      const [Razorpay, res] = await Promise.all([loadCheckout(), fetch("/api/payments/subscribe", { method: "POST" })]);
+      const started = (await res.json().catch(() => ({}))) as { subscription_id?: string; error?: string };
+      if (!res.ok || !started.subscription_id) {
         setBusy(false);
-        return setMessage({ tone: "error", text: order.error ?? "Couldn't start the payment. Please try again." });
+        return setMessage({ tone: "error", text: started.error ?? "Couldn't start the payment. Please try again." });
       }
 
       const checkout = new Razorpay({
         key: keyId,
-        order_id: order.order_id,
-        amount: order.amount,
-        currency: order.currency,
+        // The price and the monthly autopay come with the subscription.
+        subscription_id: started.subscription_id,
         name: APP_NAME,
         description,
         prefill: { name: prefill.name, email: prefill.email ?? undefined },
@@ -106,11 +96,14 @@ export function PayButton({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(result),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paid?: boolean; error?: string };
       if (!res.ok || !body.ok) {
         setMessage({ tone: "error", text: body.error ?? "We couldn't confirm the payment. Please contact the OraMedha team." });
+      } else if (!body.paid) {
+        setMessage({ tone: "info", text: "Autopay is set up. We're waiting for the payment to come through; refresh this page in a minute." });
+        router.refresh();
       } else {
-        setMessage({ tone: "ok", text: "Payment received. Thank you!" });
+        setMessage({ tone: "ok", text: "Payment received and autopay is on. Thank you!" });
         if (successHref) router.replace(successHref);
         else router.refresh();
       }
@@ -146,7 +139,7 @@ export function PayButton({
         </p>
       )}
       <p className="text-center text-xs text-text-secondary">
-        Secure payment by Razorpay: UPI, cards or net banking. {APP_NAME} never sees your payment details.
+        Secure payment by Razorpay: UPI or card. {APP_NAME} never sees your payment details.
       </p>
     </div>
   );

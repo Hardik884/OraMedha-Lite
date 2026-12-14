@@ -1,23 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentPg } from "@/lib/pg/current";
-import { parseCheckoutResult, signatureMatches } from "@/lib/payments/razorpay";
-import { markOrderPaid } from "@/lib/payments/record";
+import { createServerClient } from "@/lib/supabase/server";
+import { MONTHLY_PLAN } from "@/lib/payments/plans";
+import { isFullCharge, parseCheckoutResult, signatureMatches } from "@/lib/payments/razorpay";
+import { fetchPayment, fetchSubscription } from "@/lib/payments/api";
+import { nowToTheSecond, recordSubscription } from "@/lib/payments/record";
 
 /**
  * POST /api/payments/verify
- *   { razorpay_order_id, razorpay_payment_id, razorpay_signature }
+ *   { razorpay_subscription_id, razorpay_payment_id, razorpay_signature }
+ *   → { ok, paid }
  *
- * Marks the order paid — and grants the year of access — ONLY if Razorpay's
- * signature matches HMAC-SHA256(order_id|payment_id, KEY_SECRET), and only for
- * an order this PG created. Missing fields or a mismatch → 400, nothing paid.
- * Safe to call twice, and safe if Razorpay's notification (webhook) got there
- * first.
+ * After the checkout: records the first month ONLY if Razorpay's signature
+ * matches HMAC-SHA256(payment_id|subscription_id, KEY_SECRET), and only for a
+ * subscription this PG started. The amounts and dates are then read from
+ * Razorpay itself, not from the browser. `paid: false` means autopay is set
+ * up but the month's payment hasn't landed yet (the notification will bring it).
  */
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
-const NOT_CONFIRMED = "We couldn't confirm this payment. If money was taken, it will be refunded.";
+const NOT_CONFIRMED = "We couldn't confirm this payment. If money was taken, please contact us and we'll sort it out.";
+const TRY_AGAIN = "Couldn't confirm the payment yet. Refresh this page in a minute.";
 
 export async function POST(request: NextRequest) {
   const current = await getCurrentPg();
@@ -33,13 +38,23 @@ export async function POST(request: NextRequest) {
     return json({ error: NOT_CONFIRMED }, 400);
   }
 
-  const marked = await markOrderPaid({ orderId: result.orderId, paymentId: result.paymentId, pgId: current.pg.id });
-  if (!marked.ok) {
-    if (marked.reason === "failed") {
-      console.error("Payments: could not mark paid");
-      return json({ error: "Couldn't confirm the payment. Please try again." }, 500);
-    }
-    return json({ error: NOT_CONFIRMED }, 400);
+  // Row Level Security: only this PG's own subscription can be found.
+  const supabase = await createServerClient();
+  const { data: own, error } = await supabase
+    .from("subscription")
+    .select("amount_paise")
+    .eq("subscription_id", result.subscriptionId)
+    .maybeSingle();
+  if (error) return json({ error: TRY_AGAIN }, 500);
+  if (!own) return json({ error: NOT_CONFIRMED }, 400);
+
+  try {
+    const at = nowToTheSecond();
+    const [subscription, payment] = await Promise.all([fetchSubscription(result.subscriptionId), fetchPayment(result.paymentId)]);
+    const recorded = await recordSubscription({ subscription, payment, at });
+    if (recorded !== "recorded") return json({ error: TRY_AGAIN }, 500);
+    return json({ ok: true, plan: MONTHLY_PLAN.id, paid: isFullCharge(payment, own.amount_paise) });
+  } catch {
+    return json({ error: TRY_AGAIN }, 502);
   }
-  return json({ ok: true, plan: marked.plan, amount: marked.amountPaise, access_until: marked.accessUntil });
 }

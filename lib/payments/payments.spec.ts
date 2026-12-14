@@ -1,121 +1,131 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { LIFETIME_UNTIL, MIN_AMOUNT_PAISE, PLANS, formatRupees, isLifetime, nextAccessPeriod, planById } from "./plans";
+import { MONTHLY_PLAN, addMonth, formatRupees, isLifetime, paidPeriod } from "./plans";
 import {
-  expectedSignature,
+  autopayOn,
+  isFullCharge,
   isTestKey,
-  newReceipt,
-  paidEventFrom,
   parseCheckoutResult,
+  readPayment,
+  readSubscription,
   signatureMatches,
+  subscriptionEventFrom,
   webhookSignatureMatches,
 } from "./razorpay";
 
 const SECRET = "test-secret-not-real";
-const ORDER = "order_ABC123def456";
+const SUB = "sub_ABC123def456";
 const PAYMENT = "pay_XYZ789ghi012";
-const GOOD = createHmac("sha256", SECRET).update(`${ORDER}|${PAYMENT}`).digest("hex");
+const GOOD = createHmac("sha256", SECRET).update(`${PAYMENT}|${SUB}`).digest("hex");
+const unix = (iso: string) => Date.parse(iso) / 1000;
 
-describe("plans", () => {
-  it("knows its plans and nothing else", () => {
-    expect(planById("lifetime")?.amountPaise).toBe(19_900);
-    expect(planById("lifetime")?.accessDays).toBeNull();
-    expect(planById("pro_year")).toBeNull();
-    expect(planById("toString")).toBeNull();
-    expect(planById("free_forever")).toBeNull();
-    expect(planById(5)).toBeNull();
-  });
-
-  it("never prices a plan under Razorpay's minimum", () => {
-    for (const p of Object.values(PLANS)) expect(p.amountPaise).toBeGreaterThanOrEqual(MIN_AMOUNT_PAISE);
-  });
-
-  it("formats rupees", () => {
-    expect(formatRupees(99_900)).toBe("₹999");
+describe("the plan", () => {
+  it("is ₹199 a month", () => {
+    expect(MONTHLY_PLAN.amountPaise).toBe(19_900);
+    expect(formatRupees(MONTHLY_PLAN.amountPaise)).toBe("₹199");
     expect(formatRupees(12_350)).toBe("₹123.50");
-    expect(formatRupees(10_000_000)).toBe("₹1,00,000");
   });
-});
 
-describe("nextAccessPeriod", () => {
-  const now = new Date("2026-12-09T10:00:00Z");
-  it("gives lifetime access for a lifetime plan", () => {
-    expect(nextAccessPeriod(null, now, null)).toEqual({ from: now, until: LIFETIME_UNTIL });
-    expect(isLifetime(LIFETIME_UNTIL)).toBe(true);
-    expect(isLifetime(LIFETIME_UNTIL.toISOString())).toBe(true);
-    expect(isLifetime("2027-12-09T10:00:00Z")).toBe(false);
+  it("adds a calendar month, staying inside short months", () => {
+    expect(addMonth(new Date("2026-12-14T10:00:00Z"))).toEqual(new Date("2027-01-14T10:00:00Z"));
+    expect(addMonth(new Date("2027-01-31T10:00:00Z"))).toEqual(new Date("2027-02-28T10:00:00Z"));
+    expect(addMonth(new Date("2028-01-31T10:00:00Z"))).toEqual(new Date("2028-02-29T10:00:00Z"));
+  });
+
+  it("gives the month that was paid for, plus 3 days' grace", () => {
+    const paidAt = new Date("2026-12-14T10:00:00Z");
+    expect(paidPeriod({ start: new Date("2026-12-14T00:00:00Z"), end: new Date("2027-01-14T00:00:00Z") }, paidAt)).toEqual({
+      from: new Date("2026-12-14T00:00:00Z"),
+      until: new Date("2027-01-17T00:00:00Z"),
+    });
+  });
+
+  it("falls back to a month from the payment when Razorpay hasn't set the period yet", () => {
+    const paidAt = new Date("2026-12-14T10:00:00Z");
+    expect(paidPeriod({ start: null, end: null }, paidAt)).toEqual({ from: paidAt, until: new Date("2027-01-17T10:00:00Z") });
+  });
+
+  it("still recognises earlier lifetime payments", () => {
+    expect(isLifetime("2999-12-31T00:00:00+00:00")).toBe(true);
+    expect(isLifetime("2027-01-17T00:00:00Z")).toBe(false);
     expect(isLifetime(null)).toBe(false);
-  });
-
-  it("starts now for a first payment or after access has ended", () => {
-    expect(nextAccessPeriod(null, now, 365)).toEqual({ from: now, until: new Date("2027-12-09T10:00:00Z") });
-    expect(nextAccessPeriod(new Date("2026-01-01T00:00:00Z"), now, 365).from).toEqual(now);
-  });
-
-  it("adds a renewal after the current access, so no days are lost", () => {
-    const until = new Date("2027-03-01T00:00:00Z");
-    // 2028 is a leap year: 365 days after 1 Mar 2027 is 29 Feb 2028.
-    expect(nextAccessPeriod(until, now, 365)).toEqual({ from: until, until: new Date("2028-02-29T00:00:00Z") });
   });
 });
 
 describe("checkout result", () => {
-  const body = { razorpay_order_id: ORDER, razorpay_payment_id: PAYMENT, razorpay_signature: GOOD };
+  const body = { razorpay_subscription_id: SUB, razorpay_payment_id: PAYMENT, razorpay_signature: GOOD };
 
   it("accepts the three values", () => {
-    expect(parseCheckoutResult(body)).toEqual({ orderId: ORDER, paymentId: PAYMENT, signature: GOOD });
+    expect(parseCheckoutResult(body)).toEqual({ subscriptionId: SUB, paymentId: PAYMENT, signature: GOOD });
   });
 
   it.each([
-    ["missing order", { ...body, razorpay_order_id: undefined }],
+    ["missing subscription", { ...body, razorpay_subscription_id: undefined }],
+    ["an order instead", { ...body, razorpay_subscription_id: "order_ABC123def456" }],
     ["missing payment", { ...body, razorpay_payment_id: "" }],
     ["missing signature", { ...body, razorpay_signature: null }],
-    ["odd order id", { ...body, razorpay_order_id: "order_; drop table" }],
     ["short signature", { ...body, razorpay_signature: "abc" }],
   ])("refuses %s", (_name, b) => {
     expect(parseCheckoutResult(b)).toBeNull();
   });
 
-  it("refuses non-objects", () => {
-    expect(parseCheckoutResult(null)).toBeNull();
-    expect(parseCheckoutResult("x")).toBeNull();
+  it("matches only the genuine payment|subscription signature", () => {
+    const ok = { subscriptionId: SUB, paymentId: PAYMENT, signature: GOOD };
+    expect(signatureMatches(ok, SECRET)).toBe(true);
+    expect(signatureMatches({ ...ok, paymentId: "pay_OTHER0000001" }, SECRET)).toBe(false);
+    expect(signatureMatches({ ...ok, subscriptionId: "sub_OTHER0000001" }, SECRET)).toBe(false);
+    expect(signatureMatches(ok, "another-secret")).toBe(false);
+    expect(signatureMatches(ok, "")).toBe(false);
+    // The one-time order format is the other way round and must not pass.
+    const reversed = createHmac("sha256", SECRET).update(`${SUB}|${PAYMENT}`).digest("hex");
+    expect(signatureMatches({ ...ok, signature: reversed }, SECRET)).toBe(false);
   });
 });
 
-describe("signature", () => {
-  it("computes Razorpay's HMAC-SHA256 of order|payment", () => {
-    expect(expectedSignature(ORDER, PAYMENT, SECRET)).toBe(GOOD);
-  });
-
-  it("matches only the genuine signature", () => {
-    expect(signatureMatches({ orderId: ORDER, paymentId: PAYMENT, signature: GOOD }, SECRET)).toBe(true);
-    expect(signatureMatches({ orderId: ORDER, paymentId: "pay_OTHER0000001", signature: GOOD }, SECRET)).toBe(false);
-    expect(signatureMatches({ orderId: ORDER, paymentId: PAYMENT, signature: GOOD }, "another-secret")).toBe(false);
-    expect(signatureMatches({ orderId: ORDER, paymentId: PAYMENT, signature: GOOD }, "")).toBe(false);
+describe("autopay state", () => {
+  it("is on while Razorpay will keep charging", () => {
+    for (const status of ["authenticated", "active", "pending"]) expect(autopayOn(status)).toBe(true);
+    for (const status of ["created", "halted", "paused", "cancelled", "completed", "expired", null]) {
+      expect(autopayOn(status)).toBe(false);
+    }
   });
 });
 
-describe("helpers", () => {
-  it("makes short, unique receipts", () => {
-    const a = newReceipt();
-    expect(a.length).toBeLessThanOrEqual(40);
-    expect(a).not.toBe(newReceipt());
+describe("Razorpay entities", () => {
+  it("counts only a captured payment of the full price", () => {
+    const p = readPayment({ id: PAYMENT, order_id: "order_ABC123def456", status: "captured", amount: 19_900, currency: "INR", created_at: 1_797_000_000 })!;
+    expect(isFullCharge(p, 19_900)).toBe(true);
+    // UPI/card autopay set-up can take a tiny check payment first.
+    expect(isFullCharge({ ...p, amountPaise: 100 }, 19_900)).toBe(false);
+    expect(isFullCharge({ ...p, status: "authorized" }, 19_900)).toBe(false);
+    expect(isFullCharge({ ...p, currency: "USD" }, 19_900)).toBe(false);
   });
 
-  it("tells test keys from live ones", () => {
-    expect(isTestKey("rzp_test_abc")).toBe(true);
-    expect(isTestKey("rzp_live_abc")).toBe(false);
-    expect(isTestKey(undefined)).toBe(false);
+  it("reads a subscription, with or without a period yet", () => {
+    expect(readSubscription({ id: SUB, status: "created", current_start: null, current_end: null })).toEqual({
+      id: SUB,
+      status: "created",
+      currentStart: null,
+      currentEnd: null,
+    });
+    expect(readSubscription({ id: SUB, status: "something_new" })).toBeNull();
+    expect(readPayment({ id: "nope", status: "captured", amount: 1, currency: "INR" })).toBeNull();
   });
 });
 
 describe("payment notifications (webhooks)", () => {
   const WEBHOOK_SECRET = "webhook-secret-not-real";
-  const captured = {
-    event: "payment.captured",
-    payload: { payment: { entity: { id: PAYMENT, order_id: ORDER, status: "captured", amount: 20_298 } } },
+  const charged = {
+    event: "subscription.charged",
+    created_at: unix("2026-12-14T10:00:00Z"),
+    payload: {
+      subscription: {
+        entity: { id: SUB, status: "active", current_start: unix("2026-12-14T00:00:00Z"), current_end: unix("2027-01-14T00:00:00Z") },
+      },
+      payment: { entity: { id: PAYMENT, order_id: "order_ABC123def456", status: "captured", amount: 19_900, currency: "INR" } },
+    },
   };
-  const raw = JSON.stringify(captured);
+  const raw = JSON.stringify(charged);
   const sig = createHmac("sha256", WEBHOOK_SECRET).update(raw).digest("hex");
 
   it("checks Razorpay's signature on the exact raw body", () => {
@@ -126,15 +136,29 @@ describe("payment notifications (webhooks)", () => {
     expect(webhookSignatureMatches(raw, sig, "")).toBe(false);
   });
 
-  it("reads the paid payment from captured / order.paid events", () => {
-    expect(paidEventFrom(captured)).toEqual({ orderId: ORDER, paymentId: PAYMENT });
-    expect(paidEventFrom({ ...captured, event: "order.paid" })).toEqual({ orderId: ORDER, paymentId: PAYMENT });
+  it("reads a monthly charge", () => {
+    const e = subscriptionEventFrom(charged)!;
+    expect(e.subscription.status).toBe("active");
+    expect(e.subscription.currentEnd).toEqual(new Date("2027-01-14T00:00:00Z"));
+    expect(e.payment?.id).toBe(PAYMENT);
+  });
+
+  it("reads status changes without treating them as payments", () => {
+    const failed = { ...charged, event: "subscription.pending" };
+    expect(subscriptionEventFrom(failed)?.payment).toBeNull();
   });
 
   it("ignores everything else", () => {
-    expect(paidEventFrom({ ...captured, event: "payment.failed" })).toBeNull();
-    expect(paidEventFrom({ event: "payment.captured", payload: { payment: { entity: { id: PAYMENT, order_id: ORDER, status: "authorized" } } } })).toBeNull();
-    expect(paidEventFrom({ event: "payment.captured", payload: {} })).toBeNull();
-    expect(paidEventFrom(null)).toBeNull();
+    expect(subscriptionEventFrom({ ...charged, event: "payment.captured" })).toBeNull();
+    expect(subscriptionEventFrom({ event: "subscription.charged", created_at: 1, payload: {} })).toBeNull();
+    expect(subscriptionEventFrom(null)).toBeNull();
+  });
+});
+
+describe("keys", () => {
+  it("tells test keys from live ones", () => {
+    expect(isTestKey("rzp_test_abc")).toBe(true);
+    expect(isTestKey("rzp_live_abc")).toBe(false);
+    expect(isTestKey(undefined)).toBe(false);
   });
 });

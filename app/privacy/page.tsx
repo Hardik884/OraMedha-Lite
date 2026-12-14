@@ -68,7 +68,7 @@ export default function PrivacyPage() {
         <p>
           If you pay for a plan, the payment is handled by Razorpay, an RBI-authorised payment aggregator. You enter
           your UPI, card or bank details on Razorpay&apos;s secure page; we never see or store them. We keep a record
-          of what you paid for, the amount, the date and Razorpay&apos;s payment reference. We pass your name and
+          of what you paid for, the amount, the dates, whether autopay is on, and Razorpay&apos;s references. We pass your name and
           email to Razorpay only to fill in its payment form for you.
         </p>
       </LegalSection>

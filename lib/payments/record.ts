@@ -1,73 +1,77 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nextAccessPeriod, planById } from "./plans";
+import { MONTHLY_PLAN, paidPeriod } from "./plans";
+import { isFullCharge, type PaymentInfo, type SubscriptionInfo } from "./razorpay";
 
-export type MarkPaidResult =
-  | { ok: true; plan: string; amountPaise: number; accessUntil: string; alreadyPaid: boolean }
-  | { ok: false; reason: "unknown_order" | "other_payment" | "failed" };
+/** Postgres unique_violation: this payment is already recorded. */
+const UNIQUE_VIOLATION = "23505";
+
+export type RecordResult = "recorded" | "unknown_subscription" | "failed";
 
 /**
- * Marks an order paid and grants the access it bought. Called only after
- * Razorpay's signature has been checked — by the checkout's verify step or by
- * Razorpay's payment notification (webhook), whichever comes first. Safe to
- * call twice: the second call finds it already paid.
+ * Writes down what Razorpay told us about a subscription, and the month's
+ * payment if there is one. Called only with facts already checked: from a
+ * signed notification, or from Razorpay's own API after the checkout's
+ * signature matched.
  *
- * `pgId` scopes it to the signed-in PG (verify); the webhook passes null and
- * relies on the order id, which only our server could have created.
+ * Safe to call twice and in any order: a payment is recorded once, and an
+ * older status never replaces a newer one.
  */
-export async function markOrderPaid(input: { orderId: string; paymentId: string; pgId: string | null }): Promise<MarkPaidResult> {
+export async function recordSubscription(input: {
+  subscription: SubscriptionInfo;
+  payment: PaymentInfo | null;
+  at: Date;
+}): Promise<RecordResult> {
+  const { subscription, payment, at } = input;
   const admin = createAdminClient();
-  let query = admin
-    .from("payment")
-    .select("pg_id, status, payment_id, plan, amount_paise, access_until")
-    .eq("order_id", input.orderId);
-  if (input.pgId) query = query.eq("pg_id", input.pgId);
-  const { data: order, error } = await query.maybeSingle();
-  if (error) return { ok: false, reason: "failed" };
-  if (!order) return { ok: false, reason: "unknown_order" };
 
-  if (order.status === "paid") {
-    if (order.payment_id !== input.paymentId) return { ok: false, reason: "other_payment" };
-    return { ok: true, plan: order.plan, amountPaise: order.amount_paise, accessUntil: order.access_until!, alreadyPaid: true };
-  }
-
-  const plan = planById(order.plan);
-  if (!plan) return { ok: false, reason: "failed" };
-
-  // Renewing early: the new year starts when the current access ends.
-  const { data: current } = await admin
-    .from("payment")
-    .select("access_until")
-    .eq("pg_id", order.pg_id)
-    .eq("status", "paid")
-    .order("access_until", { ascending: false })
-    .limit(1)
+  const { data: row, error } = await admin
+    .from("subscription")
+    .select("pg_id, amount_paise, status_at")
+    .eq("subscription_id", subscription.id)
     .maybeSingle();
-  const now = new Date();
-  const period = nextAccessPeriod(current?.access_until ? new Date(current.access_until) : null, now, plan.accessDays);
+  if (error) return "failed";
+  if (!row) return "unknown_subscription";
 
-  const { data: updated, error: updateError } = await admin
-    .from("payment")
-    .update({
+  const charged = payment !== null && isFullCharge(payment, row.amount_paise);
+  if (charged) {
+    const paidAt = payment.createdAt ?? at;
+    const access = paidPeriod({ start: subscription.currentStart, end: subscription.currentEnd }, paidAt);
+    const { error: insertError } = await admin.from("payment").insert({
+      pg_id: row.pg_id,
+      plan: MONTHLY_PLAN.id,
+      amount_paise: payment.amountPaise,
+      currency: payment.currency,
+      order_id: payment.orderId,
+      payment_id: payment.id,
+      subscription_id: subscription.id,
       status: "paid",
-      payment_id: input.paymentId,
-      paid_at: now.toISOString(),
-      access_from: period.from.toISOString(),
-      access_until: period.until.toISOString(),
-    })
-    .eq("order_id", input.orderId)
-    .eq("status", "created")
-    .select("plan, amount_paise, access_until")
-    .maybeSingle();
-
-  if (updateError) return { ok: false, reason: "failed" };
-  if (!updated) {
-    // The other path (verify / webhook) marked it paid a moment ago.
-    const { data: again } = await admin.from("payment").select("status, payment_id, plan, amount_paise, access_until").eq("order_id", input.orderId).maybeSingle();
-    if (again?.status === "paid" && again.payment_id === input.paymentId) {
-      return { ok: true, plan: again.plan, amountPaise: again.amount_paise, accessUntil: again.access_until!, alreadyPaid: true };
-    }
-    return { ok: false, reason: "failed" };
+      paid_at: paidAt.toISOString(),
+      access_from: access.from.toISOString(),
+      access_until: access.until.toISOString(),
+    });
+    if (insertError && insertError.code !== UNIQUE_VIOLATION) return "failed";
   }
-  return { ok: true, plan: updated.plan, amountPaise: updated.amount_paise, accessUntil: updated.access_until!, alreadyPaid: false };
+
+  let update = admin
+    .from("subscription")
+    .update({
+      status: subscription.status,
+      status_at: at.toISOString(),
+      // "Paid until" moves only when a month is paid, never when a charge fails.
+      ...(charged && subscription.currentEnd ? { current_end: subscription.currentEnd.toISOString() } : {}),
+    })
+    .eq("subscription_id", subscription.id)
+    .lte("status_at", at.toISOString());
+  // Razorpay sends "authenticated", "activated" and "charged" within the same
+  // second, in any order: an early status never replaces a later one.
+  if (subscription.status === "created") update = update.eq("status", "created");
+  if (subscription.status === "authenticated") update = update.in("status", ["created", "authenticated"]);
+  const { error: updateError } = await update;
+  return updateError ? "failed" : "recorded";
+}
+
+/** "Now" to the second, like Razorpay's own timestamps, so its same-second news still counts as newer. */
+export function nowToTheSecond(): Date {
+  return new Date(Math.floor(Date.now() / 1000) * 1000);
 }

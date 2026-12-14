@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalList, LegalPage, LegalSection } from "@/components/layout/LegalPage";
 import { APP_NAME } from "@/lib/brand/name";
-import { PLANS, formatRupees } from "@/lib/payments/plans";
+import { MONTHLY_PLAN, formatRupees } from "@/lib/payments/plans";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
 /** Public: Google's OAuth consent screen links here. */
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of service" updated="9 December 2026">
+    <LegalPage title="Terms of service" updated="14 December 2026">
       <p>
         These terms apply when you use {APP_NAME}, an app made by the OraMedha team for dental postgraduate
         students. By signing in you agree to them. Please also read the{" "}
@@ -21,14 +21,23 @@ export default function TermsPage() {
 
       <LegalSection title="Plan and payment">
         <p>
-          Using {APP_NAME} needs a one-time payment of {formatRupees(PLANS.lifetime.amountPaise)} for lifetime
-          access, paid through Razorpay. There is no subscription. Refunds
+          Using {APP_NAME} costs {formatRupees(MONTHLY_PLAN.amountPaise)} a month, paid through Razorpay. Your first
+          payment also sets up <strong>autopay</strong>: the same amount is then charged automatically every month,
+          to the same UPI ID or card, until you cancel.
+        </p>
+        <p>
+          You can cancel at any time in <strong>Settings → Plan → Turn off autopay</strong>, or in your UPI app. Nothing
+          more is charged, and you keep the app until the end of the month you&apos;ve paid for. If a monthly payment
+          fails, Razorpay tries again for a few days; if it still can&apos;t be taken, the app locks until you pay. Your
+          records are never deleted because of a missed payment.
+        </p>
+        <p>
+          If we change the price, we&apos;ll tell you first, and autopay never goes up without your approval. Refunds
           follow our{" "}
           <Link href="/refunds" className="font-medium text-accent underline-offset-4 hover:underline">
             cancellation and refund policy
           </Link>
-          . &ldquo;Lifetime&rdquo; means for as long as we run {APP_NAME}; if we ever close it, we&apos;ll give
-          you plenty of notice and a way to export your records.
+          .
         </p>
       </LegalSection>
 

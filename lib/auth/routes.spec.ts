@@ -31,7 +31,8 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/api/files/abc")).toBe(false);
     expect(isPublicPath("/api/push/other")).toBe(false);
     expect(isPublicPath("/api/payments/verify")).toBe(false);
-    expect(isPublicPath("/api/payments/create-order")).toBe(false);
+    expect(isPublicPath("/api/payments/subscribe")).toBe(false);
+    expect(isPublicPath("/api/payments/cancel")).toBe(false);
     expect(isPublicPath("/plan")).toBe(false);
     expect(isPublicPath("/loginx")).toBe(false);
     expect(isPublicPath("/authx")).toBe(false);

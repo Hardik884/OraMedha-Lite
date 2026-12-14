@@ -1,60 +1,53 @@
 /**
- * What a PG can pay for. Prices live HERE, on the server — the browser only
- * says which plan, never how much, so nobody can pay ₹1 for a ₹199 plan.
+ * What a PG pays. The price lives HERE, on the server — the browser never
+ * says how much, so nobody can pay ₹1 for a ₹199 plan.
  *
- * One plan: ₹199 once, for lifetime access. The PG pays exactly ₹199:
- * nothing is added at checkout.
+ * One plan: ₹199 a month. The first payment also sets up autopay, and
+ * Razorpay then charges ₹199 every month until the PG cancels.
  */
-export type PlanId = "lifetime";
-
-export type Plan = {
-  id: PlanId;
-  name: string;
-  description: string;
-  /** In paise (₹1 = 100 paise). Razorpay's minimum is 100. */
-  amountPaise: number;
-  currency: "INR";
-  /** How long one payment unlocks the app, or null for life. */
-  accessDays: number | null;
-};
-
-export const PLANS: Record<PlanId, Plan> = {
-  lifetime: {
-    id: "lifetime",
-    name: "Lifetime access",
-    description: "Pay once, use it for as long as you need it.",
-    amountPaise: 19_900,
-    currency: "INR",
-    accessDays: null,
-  },
-};
-
-/** Razorpay refuses orders under ₹1. */
-export const MIN_AMOUNT_PAISE = 100;
-
-/** "For life", stored as a date far beyond anyone's residency. */
-export const LIFETIME_UNTIL = new Date("2999-12-31T00:00:00Z");
-
-export function isLifetime(until: string | Date | null | undefined): boolean {
-  if (!until) return false;
-  return new Date(until).getTime() >= LIFETIME_UNTIL.getTime() - 24 * 60 * 60 * 1000;
-}
-
-export function planById(id: unknown): Plan | null {
-  return typeof id === "string" && Object.hasOwn(PLANS, id) ? PLANS[id as PlanId] : null;
-}
+export const MONTHLY_PLAN = {
+  id: "monthly",
+  name: "Monthly plan",
+  /** In paise (₹1 = 100 paise). */
+  amountPaise: 19_900,
+  currency: "INR",
+  /** Razorpay needs an end: 10 years of months, its limit. */
+  totalCount: 120,
+} as const;
 
 /**
- * The access a new payment buys: for life, or (for a time-limited plan) from
- * now, or from when the current access ends if it hasn't yet.
+ * Days the app stays open after a paid month ends, so a slow bank or a
+ * retried charge never locks a PG out mid-clinic.
  */
-export function nextAccessPeriod(currentUntil: Date | null, now: Date, days: number | null): { from: Date; until: Date } {
-  if (days === null) return { from: now, until: LIFETIME_UNTIL };
-  const from = currentUntil && currentUntil > now ? currentUntil : now;
-  return { from, until: new Date(from.getTime() + days * 24 * 60 * 60 * 1000) };
+export const GRACE_DAYS = 3;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The same day next month (31 Jan → 28 Feb). */
+export function addMonth(date: Date): Date {
+  const next = new Date(date);
+  next.setUTCDate(1);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return next;
 }
 
-/** 99900 → "₹999", 12350 → "₹123.50". */
+/** The access one monthly payment buys: the month it paid for, plus the grace days. */
+export function paidPeriod(period: { start: Date | null; end: Date | null }, paidAt: Date): { from: Date; until: Date } {
+  const known = period.start && period.end && period.end > period.start ? { start: period.start, end: period.end } : null;
+  const start = known?.start ?? paidAt;
+  const end = known?.end ?? addMonth(paidAt);
+  return { from: start, until: new Date(end.getTime() + GRACE_DAYS * DAY_MS) };
+}
+
+/** Access bought while the plan was briefly a one-time lifetime payment. Still honoured. */
+const LIFETIME_UNTIL = Date.parse("2999-12-31T00:00:00Z");
+export function isLifetime(until: string | null | undefined): boolean {
+  return !!until && Date.parse(until) >= LIFETIME_UNTIL - DAY_MS;
+}
+
+/** 19900 → "₹199", 12350 → "₹123.50". */
 export function formatRupees(paise: number): string {
   const rupees = paise / 100;
   return `₹${Number.isInteger(rupees) ? rupees.toLocaleString("en-IN") : rupees.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

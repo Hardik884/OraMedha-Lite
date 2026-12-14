@@ -1,19 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { paidEventFrom, webhookSignatureMatches } from "@/lib/payments/razorpay";
-import { markOrderPaid } from "@/lib/payments/record";
+import { subscriptionEventFrom, webhookSignatureMatches } from "@/lib/payments/razorpay";
+import { recordSubscription } from "@/lib/payments/record";
 
 /**
- * POST /api/payments/webhook — Razorpay's payment notifications.
+ * POST /api/payments/webhook — Razorpay's notifications.
  *
- * Set up in the Razorpay dashboard (Account & Settings → Webhooks) with the
- * events payment.captured and order.paid, and a secret that goes into
+ * Set up in the Razorpay dashboard (Account & Settings → Webhooks) with all
+ * the subscription.* events and a secret that goes into
  * RAZORPAY_WEBHOOK_SECRET. Every call must carry X-Razorpay-Signature =
  * HMAC-SHA256(raw body, secret); anything else is refused.
  *
- * This records a payment even when the PG closed the app right after paying,
- * before the checkout's own verify step ran. Answers 200 once handled (or for
- * events we don't use) so Razorpay stops retrying; 500 on our own failure so
- * it tries again.
+ * This is how each month's autopay charge extends a PG's access
+ * (subscription.charged), and how the app learns that autopay failed or was
+ * cancelled from a UPI app. Answers 200 once handled (or for events we don't
+ * use) so Razorpay stops retrying; 500 on our own failure so it tries again.
  */
 export const dynamic = "force-dynamic";
 
@@ -36,18 +36,15 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Bad body", { status: 400, headers: NO_STORE });
   }
 
-  const paid = paidEventFrom(body);
-  if (!paid) return NextResponse.json({ ignored: true }, { headers: NO_STORE });
+  const event = subscriptionEventFrom(body);
+  if (!event) return NextResponse.json({ ignored: true }, { headers: NO_STORE });
 
-  const marked = await markOrderPaid({ orderId: paid.orderId, paymentId: paid.paymentId, pgId: null });
-  if (!marked.ok) {
-    if (marked.reason === "failed") {
-      console.error("Payments webhook: could not record payment");
-      return new NextResponse("Try again", { status: 500, headers: NO_STORE });
-    }
-    // An order this app didn't create (or already paid by another payment): nothing to do.
-    console.error("Payments webhook: not ours or already settled", marked.reason);
-    return NextResponse.json({ ignored: true }, { headers: NO_STORE });
+  const recorded = await recordSubscription(event);
+  if (recorded === "failed") {
+    console.error("Payments webhook: could not record");
+    return new NextResponse("Try again", { status: 500, headers: NO_STORE });
   }
-  return NextResponse.json({ ok: true, alreadyPaid: marked.alreadyPaid }, { headers: NO_STORE });
+  // A subscription this app didn't start: nothing to do.
+  if (recorded === "unknown_subscription") return NextResponse.json({ ignored: true }, { headers: NO_STORE });
+  return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

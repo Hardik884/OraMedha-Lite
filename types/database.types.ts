@@ -693,14 +693,15 @@ export type Database = {
           created_at: string
           currency: string
           id: string
-          order_id: string
+          order_id: string | null
           paid_at: string | null
           payment_id: string | null
           pg_id: string
           plan: string
           provider: string
-          receipt: string
+          receipt: string | null
           status: string
+          subscription_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -710,14 +711,15 @@ export type Database = {
           created_at?: string
           currency?: string
           id?: string
-          order_id: string
+          order_id?: string | null
           paid_at?: string | null
           payment_id?: string | null
           pg_id: string
           plan: string
           provider?: string
-          receipt: string
+          receipt?: string | null
           status?: string
+          subscription_id?: string | null
         }
         Update: {
           access_from?: string | null
@@ -726,14 +728,15 @@ export type Database = {
           created_at?: string
           currency?: string
           id?: string
-          order_id?: string
+          order_id?: string | null
           paid_at?: string | null
           payment_id?: string | null
           pg_id?: string
           plan?: string
           provider?: string
-          receipt?: string
+          receipt?: string | null
           status?: string
+          subscription_id?: string | null
         }
         Relationships: [
           {
@@ -742,6 +745,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "pg_profile"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscription"
+            referencedColumns: ["subscription_id"]
           },
         ]
       }
@@ -1287,6 +1297,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "stage"
             referencedColumns: ["id", "case_type_id"]
+          },
+        ]
+      }
+      subscription: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          current_end: string | null
+          id: string
+          pg_id: string
+          plan: string
+          status: string
+          status_at: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          current_end?: string | null
+          id?: string
+          pg_id: string
+          plan: string
+          status?: string
+          status_at?: string
+          subscription_id: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          current_end?: string | null
+          id?: string
+          pg_id?: string
+          plan?: string
+          status?: string
+          status_at?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_pg_id_fkey"
+            columns: ["pg_id"]
+            isOneToOne: false
+            referencedRelation: "pg_profile"
+            referencedColumns: ["id"]
           },
         ]
       }

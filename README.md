@@ -100,11 +100,13 @@ One-time hosted setup (already done for resident.oramedha.com): enable `pg_cron`
 
 ## Payments and the paywall (Razorpay)
 
-PGs pay **₹199 once, for lifetime access** (`lib/payments/plans.ts`), by UPI, card or net banking through **Razorpay Standard Checkout**. The PG pays exactly ₹199; nothing is added at checkout. No subscription.
+PGs pay **₹199 a month** (`lib/payments/plans.ts`) through **Razorpay Subscriptions**. The first payment also approves autopay (UPI or card); Razorpay then charges every month until the PG cancels. Earlier one-time "lifetime" payments keep their access.
 
-- **Plan screen (`/plan`)**: Pay → `POST /api/payments/create-order` (the server sets the price) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `order_id|payment_id` with the key secret) → lifetime access.
-- **Payment notifications (`POST /api/payments/webhook`)**: Razorpay's `payment.captured` / `order.paid`, signed with the webhook secret. Records the payment even if the PG closed the app before verify ran. Either path may come first; both are safe to repeat.
-- **`payment` table**: read-own (RLS); only the server writes (service role key, after a signature check).
+- **Plan screen (`/plan`)**: Pay → `POST /api/payments/subscribe` (creates the subscription; the plan at Razorpay is found or created automatically, separately for test and live keys) → Razorpay's checkout → `POST /api/payments/verify` (HMAC-SHA256 of `payment_id|subscription_id` with the key secret; amounts and dates are then read from Razorpay's API).
+- **Every month**: Razorpay sends `subscription.charged` to `POST /api/payments/webhook` (signed with the webhook secret), which adds a `payment` row: access to the end of that month plus 3 days' grace. **Without the webhook, PGs lose access after their first month.**
+- **Cancel**: `POST /api/payments/cancel` stops autopay at Razorpay at once; the paid days stay. Cancelling in a UPI app arrives as `subscription.cancelled`.
+- **Never two autopays**: a running one blocks a new one, a closed pop-up reuses the unpaid one, and one Razorpay gave up on (`halted`) is cancelled first.
+- **Tables**: `subscription` (status only, gives no access) and `payment` (one row per charge, gives access). Read-own (RLS); only the server writes.
 - **The paywall** is a switch in the database, `app_setting.paywall`, **off** by default. When on, a PG without paid access is sent to `/plan` from every app screen, file and export links answer 402, and the database refuses new patients, cases, visits, appointments and files (a trigger, so it also covers the `SECURITY DEFINER` functions). Existing records are never touched.
   - Turn on (hosted): `update public.app_setting set value = 'true' where key = 'paywall';`
   - Turn off: the same with `'false'`.
@@ -124,7 +126,7 @@ Environment (`.env.local`, and Vercel → Settings → Environment Variables, Pr
 | `RAZORPAY_WEBHOOK_SECRET` | the secret set on the Razorpay webhook (server only) |
 | `SUPABASE_SERVICE_ROLE_KEY` | lets the server record verified payments (server only) |
 
-Razorpay dashboard: **Webhooks** → URL `https://resident.oramedha.com/api/payments/webhook`, events `payment.captured` and `order.paid`, secret = `RAZORPAY_WEBHOOK_SECRET`.
+Razorpay dashboard (test and live mode separately): **Webhooks** → URL `https://resident.oramedha.com/api/payments/webhook`, **all `subscription.*` events**, secret = `RAZORPAY_WEBHOOK_SECRET`. The Subscriptions product must be enabled on the account.
 
 ## Procedure templates
 

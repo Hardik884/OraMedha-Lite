@@ -26,6 +26,7 @@ import { ReminderPicker } from "@/components/settings/ReminderPicker";
 import { SignOutButton } from "@/components/settings/SignOutButton";
 import { requirePg } from "@/lib/pg/require";
 import { getAccess } from "@/lib/payments/access";
+import { MONTHLY_PLAN, formatRupees, isLifetime } from "@/lib/payments/plans";
 import { CONTACT_EMAIL } from "@/lib/brand/name";
 import { getBlockedTimes, getModifierDefaults, getPreferences, getStageDefaults } from "@/lib/data/settings";
 import { getTargets } from "@/lib/data/progress";
@@ -160,7 +161,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               href="/plan"
               icon={Wallet}
               title="Plan"
-              summary={access.accessUntil ? "Lifetime access" : access.freeAccess ? "Free access" : "₹199 once, for life · UPI, card or net banking"}
+              summary={
+                isLifetime(access.accessUntil)
+                  ? "Lifetime access"
+                  : access.freeAccess
+                    ? "Free access"
+                    : `${formatRupees(MONTHLY_PLAN.amountPaise)} a month · autopay, payments, cancel`
+              }
             />
           </ul>
         </SettingsGroup>
