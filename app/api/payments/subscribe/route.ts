@@ -58,9 +58,13 @@ export async function POST() {
 
     const unpaid = rows.find((r) => r.status === "created" && Date.parse(r.created_at) > Date.now() - 12 * HOUR_MS);
     if (unpaid && !startAt) {
-      const live = await fetchSubscription(unpaid.subscription_id);
-      if (live.status === "created") return json({ subscription_id: live.id });
-      if (autopayOn(live.status)) return json({ error: "Your last payment is still being confirmed. Refresh this page in a minute." }, 409);
+      // Razorpay doesn't know it (400) when it was started with other keys (test / live): start afresh.
+      const known = await fetchSubscription(unpaid.subscription_id).catch((e: unknown) => {
+        if (e instanceof RazorpayError && (e.status === 400 || e.status === 404)) return null;
+        throw e;
+      });
+      if (known?.status === "created") return json({ subscription_id: known.id });
+      if (autopayOn(known?.status)) return json({ error: "Your last payment is still being confirmed. Refresh this page in a minute." }, 409);
     }
 
     const at = nowToTheSecond();
